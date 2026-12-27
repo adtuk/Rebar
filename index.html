@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rebar Standards AI Agent</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --border: #334155;
+      --ok: #22c55e;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    .wrap { max-width: 820px; margin: 0 auto; display: grid; gap: 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    h1 { margin: 0 0 6px; font-size: 1.25rem; }
+    h2 { margin: 0 0 10px; font-size: 1rem; color: var(--accent); }
+    p.sub { margin: 0; color: var(--muted); font-size: 0.9rem; }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin: 10px 0 4px; }
+    input, textarea, select, button {
+      width: 100%;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      font-size: 0.95rem;
+    }
+    input, textarea, select {
+      background: var(--bg);
+      color: var(--text);
+    }
+    textarea { min-height: 90px; resize: vertical; }
+    button {
+      margin-top: 10px;
+      background: var(--accent);
+      color: #0f172a;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .status { margin-top: 8px; font-size: 0.88rem; white-space: pre-wrap; }
+    .ok { color: var(--ok); }
+    .err { color: var(--err); }
+    .chat-box {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 420px;
+      overflow-y: auto;
+      margin-bottom: 12px;
+    }
+    .msg {
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      white-space: pre-wrap;
+      line-height: 1.45;
+      font-size: 0.94rem;
+    }
+    .msg.user { background: #0b253a; border-color: #0284c7; }
+    .msg.bot { background: #0f172a; }
+    .sources {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Rebar Standards AI Agent</h1>
+      <p class="sub">Store web links or PDF/document text, then ask questions with point-by-point source references.</p>
+    </div>
+
+    <div class="card">
+      <h2>1. Store Reference Data</h2>
+      <form id="ingestForm">
+        <label for="sourceType">Source Type</label>
+        <select id="sourceType">
+          <option value="url">Web Link (URL)</option>
+          <option value="text">PDF / Document Text</option>
+        </select>
+
+        <label for="title">Title / Standard Name (e.g., IS 1786 Summary)</label>
+        <input id="title" type="text" placeholder="Optional title" />
+
+        <div id="urlGroup">
+          <label for="url">Web Link</label>
+          <input id="url" type="url" placeholder="https://example.com/rebar-standard" />
+        </div>
+
+        <div id="textGroup" class="hidden">
+          <label for="pdfFile">Select .txt File (optional) or Paste Extracted PDF Text Below</label>
+          <input id="pdfFile" type="file" accept=".txt,.md" />
+          <label for="textContent">Document Text</label>
+          <textarea id="textContent" placeholder="Paste text copied from your PDF or standard..."></textarea>
+        </div>
+
+        <button id="ingestBtn" type="submit">Save &amp; Index Source</button>
+        <div id="ingestStatus" class="status"></div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>2. Chat With References</h2>
+      <div id="chatBox" class="chat-box">
+        <div class="msg bot">Add a web link or document text above, then ask a question about rebar design, IS/ACI codes, or BBS rules.</div>
+      </div>
+      <form id="chatForm">
+        <label for="question">Your Question</label>
+        <input id="question" type="text" placeholder="e.g., What are the lap splice rules for Fe 500D?" required />
+        <button id="chatBtn" type="submit">Ask Agent</button>
+        <div id="chatStatus" class="status"></div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const sourceType = document.getElementById("sourceType");
+    const urlGroup = document.getElementById("urlGroup");
+    const textGroup = document.getElementById("textGroup");
+    const pdfFile = document.getElementById("pdfFile");
+    const textContent = document.getElementById("textContent");
+    const ingestForm = document.getElementById("ingestForm");
+    const ingestBtn = document.getElementById("ingestBtn");
+    const ingestStatus = document.getElementById("ingestStatus");
+    const chatForm = document.getElementById("chatForm");
+    const chatBtn = document.getElementById("chatBtn");
+    const chatStatus = document.getElementById("chatStatus");
+    const chatBox = document.getElementById("chatBox");
+
+    sourceType.addEventListener("change", () => {
+      const isUrl = sourceType.value === "url";
+      urlGroup.classList.toggle("hidden", !isUrl);
+      textGroup.classList.toggle("hidden", isUrl);
+    });
+
+    pdfFile.addEventListener("change", async () => {
+      const file = pdfFile.files?.[0];
+      if (!file) return;
+      textContent.value = await file.text();
+      if (!document.getElementById("title").value) {
+        document.getElementById("title").value = file.name;
+      }
+    });
+
+    ingestForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      ingestBtn.disabled = true;
+      ingestStatus.className = "status";
+      ingestStatus.textContent = "Saving and indexing...";
+
+      const payload = {
+        type: sourceType.value,
+        title: document.getElementById("title").value.trim(),
+        url: document.getElementById("url").value.trim(),
+        textContent: textContent.value.trim(),
+      };
+
+      try {
+        const res = await fetch("/api/ingest", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Failed to store source.");
+
+        ingestStatus.className = "status ok";
+        ingestStatus.textContent = `Saved: ${data.title || data.id}`;
+        ingestForm.reset();
+        urlGroup.classList.remove("hidden");
+        textGroup.classList.add("hidden");
+      } catch (err) {
+        ingestStatus.className = "status err";
+        ingestStatus.textContent = err.message;
+      } finally {
+        ingestBtn.disabled = false;
+      }
+    });
+
+    function appendMessage(role, text, sources = []) {
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+      div.textContent = text;
+
+      if (role === "bot" && Array.isArray(sources) && sources.length > 0) {
+        const srcDiv = document.createElement("div");
+        srcDiv.className = "sources";
+        const unique = sources
+          .map((s) => s.url ? `${s.title || s.url} (${s.url})` : (s.title || "Stored Document"))
+          .filter((v, i, a) => a.indexOf(v) === i);
+        srcDiv.textContent = "Stored References: " + unique.join(" • ");
+        div.appendChild(srcDiv);
+      }
+
+      chatBox.appendChild(div);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    chatForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const input = document.getElementById("question");
+      const question = input.value.trim();
+      if (!question) return;
+
+      appendMessage("user", question);
+      input.value = "";
+      chatBtn.disabled = true;
+      chatStatus.className = "status";
+      chatStatus.textContent = "Searching stored references...";
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Chat request failed.");
+
+        appendMessage("bot", data.answer, data.sources);
+        chatStatus.textContent = "";
+      } catch (err) {
+        chatStatus.className = "status err";
+        chatStatus.textContent = err.message;
+      } finally {
+        chatBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
