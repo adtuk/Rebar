@@ -1,0 +1,9 @@
+{
+  "name": "rebar-ai-agent",
+  "version": "1.0.0",
+  "dependencies": {
+    "@google/genai": "latest",
+    "firebase-admin": "latest",
+    "cheerio": "latest"
+  }
+}
