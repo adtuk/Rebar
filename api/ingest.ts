@@ -21,10 +21,36 @@ function getDb() {
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json().catch(() => ({}));
-    const sourceType = String(body.sourceType ?? body.source_type ?? "text");
-    const title = String(body.title ?? "Untitled Standard").trim() || "Untitled Standard";
-    const text = String(body.text ?? body.content ?? body.url ?? "").trim();
+    const contentType = req.headers.get("content-type") || "";
+    let body: Record<string, unknown> = {};
+
+    if (
+      contentType.includes("multipart/form-data") ||
+      contentType.includes("application/x-www-form-urlencoded")
+    ) {
+      const form = await req.formData().catch(() => null);
+      if (form) {
+        body = Object.fromEntries(form.entries());
+      }
+    } else {
+      body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+    }
+
+    const sourceType = String(body.sourceType ?? body.source_type ?? body.type ?? "text");
+    const title =
+      String(body.title ?? body.standardName ?? body.name ?? "Untitled Standard").trim() ||
+      "Untitled Standard";
+    const text = String(
+      body.text ??
+        body.content ??
+        body.documentText ??
+        body.document_text ??
+        body.rawText ??
+        body.input ??
+        body.summary ??
+        body.url ??
+        ""
+    ).trim();
 
     if (!text) {
       return Response.json({ error: "No text or URL provided." }, { status: 400 });
