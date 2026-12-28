@@ -4,3 +4,9 @@
 
 [functions]
   node_bundler = "esbuild"
+
+# Keep this rule above any catch-all redirect: the first match wins.
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/:splat"
+  status = 200
