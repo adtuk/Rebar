@@ -64,7 +64,7 @@ export async function POST(req: Request) {
     const snapshot = await db
       .collection("rebar_sources")
       .orderBy("createdAt", "desc")
-      .limit(20)
+      .limit(40)
       .get();
 
     const seen = new Set<string>();
