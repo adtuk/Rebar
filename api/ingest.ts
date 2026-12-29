@@ -42,6 +42,8 @@ export async function POST(req: Request) {
       "Untitled Standard";
     const text = String(
       body.text ??
+        body.textContent ??
+        body.text_content ??
         body.content ??
         body.documentText ??
         body.document_text ??
