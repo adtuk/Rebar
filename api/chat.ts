@@ -54,7 +54,7 @@ export async function POST(req: Request) {
       : `You are a civil/structural engineering rebar standards assistant. No reference sources are stored yet, so briefly answer the question and note that no saved standards were found in Firestore.\n\nQuestion: ${question}`;
 
     const res = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
+      model: "gemini-3.5-flash-lite",
       contents: prompt,
     });
 
