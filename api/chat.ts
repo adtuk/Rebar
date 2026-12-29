@@ -106,8 +106,8 @@ export async function POST(req: Request) {
 
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
     const prompt = sourcesContext
-      ? `You are a civil/structural engineering rebar standards assistant. Answer the user's question using ONLY the reference sources below, and cite source titles using single square brackets only (e.g., [IS 1786 — Grades & Mechanical Properties]) point-by-point rather than bare numbers. Never use double brackets like [[...]] or repeat the same citation inside one bracket. If the sources do not cover it, say so clearly.\n\nReference Sources:\n${sourcesContext}\n\nQuestion: ${question}`
-      : `You are a civil/structural engineering rebar standards assistant. No reference sources are stored yet, so briefly answer the question and note that no saved standards were found in Firestore.\n\nQuestion: ${question}`;
+  ? `You are a civil/structural engineering rebar standards assistant. Answer the user's question using ONLY the reference sources below. Cite the exact source title in brackets after each claim (e.g., [IS 1786 — Grades & Mechanical Properties]). If the sources do not contain the answer, clearly state that it is not covered in the stored references. Write all formulas and symbols in plain Unicode text (for example, 5.65√A, σy, ≥, ×), never in LaTeX or $...$ delimiters.\n\nReference Sources:\n${sourcesContext}\n\nQuestion: ${question}`
+  : `You are a civil/structural engineering rebar standards assistant. No reference sources are stored yet, so briefly let the user know to add a document or URL first. Write all formulas and symbols in plain Unicode text (for example, 5.65√A, σy, ≥, ×), never in LaTeX or $...$ delimiters.\n\nQuestion: ${question}`;
 
     const res = await ai.models.generateContent({
       model: "gemini-3.5-flash-lite",
