@@ -32,6 +32,21 @@ function extractUrl(data: Record<string, unknown>): string {
   return "";
 }
 
+function cleanTitle(raw: string): string {
+  return raw
+    .replace(/^\[+|\]+$/g, "")
+    .replace(/\s+/g, " ")
+    .replace(/[.]+$/, "")
+    .trim();
+}
+
+function normalizeCitations(text: string): string {
+  return text
+    .replace(/\[\[\s*([^\]]+?)\s*\]\]/g, "[$1]")
+    .replace(/\[\s*\[([^\]]+)\]\s*\]/g, "[$1]")
+    .replace(/\[([^\]]+?)\.\]/g, "[$1]");
+}
+
 export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
@@ -55,7 +70,7 @@ export async function POST(req: Request) {
     const seen = new Set<string>();
     const dedupedDocs = snapshot.docs.filter((doc) => {
       const d = doc.data() as Record<string, unknown>;
-      const title = String(d.title ?? "").trim().toLowerCase();
+      const title = cleanTitle(String(d.title ?? "")).toLowerCase();
       const url = extractUrl(d).toLowerCase();
       const contentKey = String(d.content ?? d.summary ?? "").trim().slice(0, 300).toLowerCase();
       const dedupeKey = `${title}|${url}|${contentKey}`;
@@ -67,8 +82,9 @@ export async function POST(req: Request) {
     const sources = dedupedDocs.map((doc, i) => {
       const d = doc.data() as Record<string, unknown>;
       const url = extractUrl(d);
+      const rawTitle = String(d.title ?? "").trim();
       const title =
-        String(d.title ?? "").trim() ||
+        cleanTitle(rawTitle) ||
         (url ? new URL(url).hostname : `Source ${i + 1}`);
       return {
         id: doc.id,
@@ -90,7 +106,7 @@ export async function POST(req: Request) {
 
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
     const prompt = sourcesContext
-      ? `You are a civil/structural engineering rebar standards assistant. Answer the user's question using ONLY the reference sources below, and cite source titles (e.g., [IS 1786]) point-by-point rather than bare numbers. If the sources do not cover it, say so clearly.\n\nReference Sources:\n${sourcesContext}\n\nQuestion: ${question}`
+      ? `You are a civil/structural engineering rebar standards assistant. Answer the user's question using ONLY the reference sources below, and cite source titles using single square brackets only (e.g., [IS 1786 — Grades & Mechanical Properties]) point-by-point rather than bare numbers. Never use double brackets like [[...]] or repeat the same citation inside one bracket. If the sources do not cover it, say so clearly.\n\nReference Sources:\n${sourcesContext}\n\nQuestion: ${question}`
       : `You are a civil/structural engineering rebar standards assistant. No reference sources are stored yet, so briefly answer the question and note that no saved standards were found in Firestore.\n\nQuestion: ${question}`;
 
     const res = await ai.models.generateContent({
@@ -98,7 +114,8 @@ export async function POST(req: Request) {
       contents: prompt,
     });
 
-    const answer = res.text ?? "No answer generated.";
+    const rawAnswer = res.text ?? "No answer generated.";
+    const answer = normalizeCitations(rawAnswer);
     return Response.json({
       ok: true,
       answer,
